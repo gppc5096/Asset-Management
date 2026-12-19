@@ -316,6 +316,7 @@ export function AssetConfigView() {
         currencyPie={currencyPie}
         accountTypePie={accountTypePie}
         positions={positions}
+        usdKrwRate={summary.appliedUsdRate}
         tickerShareByCountry={tickerShareByCountry}
       />
 
