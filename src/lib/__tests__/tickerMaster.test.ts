@@ -23,6 +23,20 @@ describe("tickerMaster", () => {
     expect(canonicalTickerName("472150")).toBe("Tiger 배당커버드콜액티브(월초)");
   });
 
+  it("472150: Tiger/TIGER 대소문자 표기와 (월초) 누락 표기를 모두 표준명으로 통일", () => {
+    const STD_TIGER = "Tiger 배당커버드콜액티브(월초)";
+    for (const v of [
+      "Tiger 배당커버드콜액티브(월초)", // 이미 표준명
+      "TIGER 배당커버드콜액티브(월초)", // 대문자 표기
+      "TIGER 배당커버드콜액티브", // 자산관리 표기((월초) 없음)
+      "tiger배당커버드콜액티브(월초)", // 공백 없는 소문자
+    ]) {
+      expect(canonicalTickerName(v)).toBe(STD_TIGER);
+    }
+    // (월중)은 다른 지급주기 상품이므로 같은 종목으로 취급하지 않는다
+    expect(canonicalTickerName("TIGER 배당커버드콜액티브(월중)")).toBeNull();
+  });
+
   it("마스터에 없는 종목은 건드리지 않는다", () => {
     expect(canonicalTickerName("삼성전자")).toBeNull();
     expect(normalizeTickerName("삼성전자")).toBe("삼성전자");
