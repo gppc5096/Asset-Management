@@ -25,6 +25,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { useAssetConfigContext } from "@/components/providers/AssetConfigProvider";
 import { useDistributionRecords } from "@/hooks/useDistributionRecords";
+import { useLastBackupAt } from "@/hooks/useLastBackupAt";
+import { latestTimestamp } from "@/lib/lastUpdated";
 import { HoldingsSummarySection } from "@/components/dashboard/HoldingsSummarySection";
 import { summarizeByCurrency } from "@/lib/holdings";
 import { yearOf, sumByMonth } from "@/lib/aggregate";
@@ -52,6 +54,20 @@ export function DashboardView() {
   const special = useDistributionRecords("special");
   const general = useDistributionRecords("general");
   const taxFree = useDistributionRecords("tax-free");
+  const lastBackupAt = useLastBackupAt();
+
+  // 어느 화면에서든 데이터를 바꾸거나 클라우드 백업을 하면 갱신되도록 모든 문서의 시각 중 최신값을 쓴다.
+  const lastUpdated = useMemo(
+    () =>
+      latestTimestamp([
+        assetConfig.updatedAt,
+        special.data.updatedAt,
+        general.data.updatedAt,
+        taxFree.data.updatedAt,
+        lastBackupAt,
+      ]),
+    [assetConfig.updatedAt, special.data.updatedAt, general.data.updatedAt, taxFree.data.updatedAt, lastBackupAt]
+  );
 
   const byCategory: Record<DistributionCategory, DistributionRecord[]> = useMemo(
     () => ({
@@ -196,7 +212,7 @@ export function DashboardView() {
         </div>
         <p className="text-xs text-muted-foreground">
           {mounted
-            ? `마지막 업데이트: ${new Date(assetConfig.updatedAt).toLocaleString("ko-KR")}`
+            ? `마지막 업데이트: ${lastUpdated ? new Date(lastUpdated).toLocaleString("ko-KR") : "-"}`
             : " "}
         </p>
       </div>

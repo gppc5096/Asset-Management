@@ -5,6 +5,7 @@ import { AssetConfigView } from "@/components/asset-config/AssetConfigView";
 import { AssetConfigProvider } from "@/components/providers/AssetConfigProvider";
 import type { AssetConfig, Holding } from "@/lib/types";
 import { firestoreModule, firestoreState } from "@/test/firebaseMock";
+import { dismissNotice, findNotice } from "@/test/notice";
 import { toastMock } from "@/test/toastMock";
 import { domText } from "@/test/dom";
 import { makeHolding } from "@/test/factories";
@@ -280,7 +281,13 @@ describe("AssetConfigView — 저장 동작 고정", () => {
     renderView();
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: /클라우드 백업/ }));
-    expect(lastSave().path).toMatch(/^users\/u1\/backups\/asset-config-backup-2026-10-03T/);
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "백업" }));
+    const savedPaths = (firestoreModule.setDoc.mock.calls as unknown as [{ path: string }][]).map(([ref]) => ref.path);
+    expect(savedPaths.some((p) => /^users\/u1\/backups\/asset-config-backup-2026-10-03T/.test(p))).toBe(true);
+    // 대시보드 "마지막 업데이트"에 반영되도록 백업 시각도 기록한다
+    expect(savedPaths).toContain("users/u1/meta/activity");
+    await findNotice("클라우드에 백업되었습니다");
+    await dismissNotice(user);
     firestoreModule.setDoc.mockClear();
 
     const backup = config({ holdings: [HOLDINGS[0]] });
@@ -292,6 +299,7 @@ describe("AssetConfigView — 저장 동작 고정", () => {
     await user.click(within(dialog).getByRole("button", { name: "복원" }));
     expect(lastSave().path).toBe(DOC_PATH);
     expect(lastSave().data.holdings).toHaveLength(1);
+    await findNotice("복원되었습니다");
   });
 });
 

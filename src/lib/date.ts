@@ -21,3 +21,11 @@ export function previousMonthKeyFromDate(dateStr: string) {
   const prev = new Date(y, m - 2, 1);
   return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
 }
+
+/**
+ * YYYY-MM-DD 문자열 날짜 기준 최신순(내림차순) 정렬 사본.
+ * 같은 날짜끼리는 원래 순서를 유지한다(안정 정렬). 화면 표시와 CSV 내보내기가 같은 순서를 쓰도록 공용으로 둔다.
+ */
+export function sortByDateDesc<T extends { date: string }>(items: readonly T[]): T[] {
+  return [...items].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}

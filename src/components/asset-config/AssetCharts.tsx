@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatKrw as krw } from "@/lib/format";
 import { CHART_COLORS } from "@/lib/chartColors";
 import type { NetPosition } from "@/lib/holdings";
+import { positionValueByTicker } from "@/lib/assetStats";
 
 type NamedValue = { name: string; value: number };
 
@@ -24,6 +25,8 @@ type Props = {
   currencyPie: NamedValue[];
   accountTypePie: NamedValue[];
   positions: NetPosition[];
+  /** 해외 종목 평가금액을 원화로 환산할 적용환율(USD→KRW) */
+  usdKrwRate: number;
   tickerShareByCountry: { krw: Record<string, number>; usd: Record<string, number> };
 };
 
@@ -32,8 +35,14 @@ export function AssetCharts({
   currencyPie,
   accountTypePie,
   positions,
+  usdKrwRate,
   tickerShareByCountry,
 }: Props) {
+  // 같은 종목의 여러 계좌 보유분을 합쳐 막대·라벨이 중복되지 않게 한다
+  const tickerValues = positionValueByTicker(positions, usdKrwRate);
+  // 모든 종목 라벨이 보이도록 종목 수에 맞춰 높이를 늘린다(최소 16rem)
+  const barChartHeight = Math.max(256, tickerValues.length * 30);
+
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card>
@@ -102,14 +111,14 @@ export function AssetCharts({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm">종목별 보유 비중 (현재 평가금액 기준)</CardTitle>
+          <CardTitle className="text-sm">종목별 보유 비중 (현재 평가금액 기준, 원화 환산)</CardTitle>
         </CardHeader>
-        <CardContent className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={positions} layout="vertical">
+        <CardContent>
+          <ResponsiveContainer width="100%" height={barChartHeight}>
+            <BarChart data={tickerValues} layout="vertical">
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis type="number" fontSize={11} />
-              <YAxis type="category" dataKey="ticker" width={140} fontSize={10} />
+              <YAxis type="category" dataKey="ticker" width={140} fontSize={10} interval={0} />
               <Tooltip formatter={(v) => Number(v).toLocaleString()} />
               <Bar dataKey="value" fill="#f5a524" />
             </BarChart>

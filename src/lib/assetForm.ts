@@ -1,3 +1,4 @@
+import { normalizeTickerName } from "@/lib/tickerMaster";
 import type {
   AccountType,
   AssetType,
@@ -91,7 +92,7 @@ export function buildAssetSubmission(params: {
   const amount = quantity * unitPrice;
   const holding: Holding = {
     id: editingId ?? (params.newId ?? (() => crypto.randomUUID()))(),
-    ticker: form.ticker,
+    ticker: normalizeTickerName(form.ticker),
     date: form.date,
     broker: form.broker,
     accountNumber: form.accountNumber,

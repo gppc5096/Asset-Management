@@ -1,4 +1,5 @@
 import { toCsv, parseCsv, csvRowsToRecords } from "@/lib/csv";
+import { sortByDateDesc } from "@/lib/date";
 import {
   ACCOUNT_TYPES,
   ASSET_TYPES,
@@ -27,9 +28,9 @@ const HOLDINGS_CSV_HEADERS = [
   "적용환율",
 ] as const;
 
-/** 원본 앱의 '자산관리 내보내기' CSV와 동일한 컬럼 구조 (id는 내부 전용이라 미포함). */
+/** 원본 앱의 '자산관리 내보내기' CSV와 동일한 컬럼 구조 (id는 내부 전용이라 미포함). 화면과 같이 거래일 최신순으로 내보낸다. */
 export function holdingsToCsv(holdings: Holding[]): string {
-  const rows = holdings.map((h) => [
+  const rows = sortByDateDesc(holdings).map((h) => [
     h.assetType,
     h.country,
     h.date,

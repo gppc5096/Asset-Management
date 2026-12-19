@@ -176,6 +176,16 @@ describe("holdings CSV", () => {
     });
   });
 
+  it("내보내기는 입력 순서와 무관하게 거래일 최신순", () => {
+    const csv = holdingsToCsv([
+      makeHolding({ ticker: "OLD", date: "2026-07-20" }),
+      makeHolding({ ticker: "NEW", date: "2026-10-02" }),
+      makeHolding({ ticker: "MID", date: "2026-09-17" }),
+    ]);
+    const parsed = parseHoldingsCsv(csv)!;
+    expect(parsed.map((h) => h.ticker)).toEqual(["NEW", "MID", "OLD"]);
+  });
+
   it("필수 헤더가 없으면 null", () => {
     expect(parseHoldingsCsv("a,b\n1,2")).toBeNull();
     expect(parseHoldingsCsv("")).toBeNull();

@@ -22,6 +22,15 @@ const form = (over: Partial<RecordFormState> = {}): RecordFormState => ({
 const submit = (f: RecordFormState, over: Partial<Parameters<typeof buildRecordSubmission>[0]> = {}) =>
   buildRecordSubmission({ form: f, category: "general", editingId: null, existing: [], newId: () => "new-id", ...over });
 
+describe("buildRecordSubmission — 종목명 보정", () => {
+  it("종목 마스터에 있는 종목은 표준 종목명으로 저장하고, 없는 종목은 그대로 둔다", () => {
+    const fixed = submit(form({ ticker: "KODEX 200타겟위클리카버드콜" }));
+    expect(fixed.ok && fixed.records[0].ticker).toBe("KODEX 200타겟위클리커버드콜(월중)");
+    const other = submit(form({ ticker: "신규" }));
+    expect(other.ok && other.records[0].ticker).toBe("신규");
+  });
+});
+
 describe("buildRecordSubmission — 검증", () => {
   it("종목명·거래일·수량이 비면 MSG_REQUIRED", () => {
     for (const bad of [{ ticker: "  " }, { date: "" }, { quantity: "" }, { quantity: "   " }]) {

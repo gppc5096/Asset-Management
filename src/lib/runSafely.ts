@@ -10,13 +10,18 @@ export const MSG_RESTORE_FAILED = "클라우드 복원에 실패했습니다. �
  * 사용자에게 오류 알림을 띄운다. 성공/실패 여부를 반환한다.
  * (성공 알림과 다이얼로그 닫기는 task 안에서 await 이후에 수행하므로 실패 시 실행되지 않는다.)
  */
-export async function runSafely(task: () => Promise<void>, failureMessage: string): Promise<boolean> {
+export async function runSafely(
+  task: () => Promise<void>,
+  failureMessage: string,
+  /** 실패 알림 방식을 바꾸고 싶을 때 지정(기본: 토스트). */
+  notifyError: (message: string) => void = toast.error
+): Promise<boolean> {
   try {
     await task();
     return true;
   } catch (error) {
     console.error(failureMessage, error);
-    toast.error(failureMessage);
+    notifyError(failureMessage);
     return false;
   }
 }

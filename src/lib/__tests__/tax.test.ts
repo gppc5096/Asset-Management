@@ -101,8 +101,25 @@ describe("분배금 CSV", () => {
     const csv = distributionRecordsToCsv([rec, makeRecord({ held: true })]);
     expect(csv.startsWith("﻿거래일,종목명,주식수량,현주가,분배금,과세표준,보유여부")).toBe(true);
     const lines = csv.split("\n");
-    expect(lines[1]).toBe('2026-09-10,"쉼표,종목",100,1100,12,10,무');
-    expect(lines[2].endsWith(",유")).toBe(true);
+    // 거래일 최신순: 기본 기록(2026-09-15)이 먼저, rec(2026-09-10)가 그 다음
+    expect(lines[1].endsWith(",유")).toBe(true);
+    expect(lines[2]).toBe('2026-09-10,"쉼표,종목",100,1100,12,10,무');
+  });
+
+  it("내보내기는 입력 순서와 무관하게 거래일 최신순이고, 같은 날짜는 입력 순서를 유지", () => {
+    const csv = distributionRecordsToCsv([
+      makeRecord({ ticker: "A", date: "2026-07-20" }),
+      makeRecord({ ticker: "B", date: "2026-10-02" }),
+      makeRecord({ ticker: "C", date: "2026-09-17" }),
+      makeRecord({ ticker: "D", date: "2026-09-17" }),
+    ]);
+    const body = csv.split("\n").slice(1).map((l) => l.split(","));
+    expect(body.map((c) => [c[0], c[1]])).toEqual([
+      ["2026-10-02", "B"],
+      ["2026-09-17", "C"],
+      ["2026-09-17", "D"],
+      ["2026-07-20", "A"],
+    ]);
   });
 
   it("가져오기: 계산 필드는 계좌 유형에 맞춰 재계산(일반 vs 비과세)", () => {

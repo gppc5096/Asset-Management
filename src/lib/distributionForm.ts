@@ -1,3 +1,4 @@
+import { normalizeTickerName } from "@/lib/tickerMaster";
 import { calcDistributionChange, calcPriceChange, computeDistributionAmounts } from "@/lib/tax";
 import type { DistributionCategory, DistributionRecord } from "@/lib/types";
 
@@ -77,7 +78,7 @@ export function buildRecordSubmission(params: {
   const recordId = editingId ?? (params.newId ?? (() => crypto.randomUUID()))();
   const draft: DistributionRecord = {
     id: recordId,
-    ticker: form.ticker,
+    ticker: normalizeTickerName(form.ticker),
     date: form.date,
     quantity,
     price,
