@@ -19,6 +19,8 @@ type Props = {
   confirmLabel: string;
   onConfirm: () => void;
   cancelLabel?: string;
+  /** 확인 버튼 모양. 되돌릴 수 없는 동작은 destructive(기본), 안전한 동작은 default. */
+  confirmVariant?: "destructive" | "default";
 };
 
 /** 파괴적 동작(초기화/가져오기/복원) 확인용 공통 다이얼로그. */
@@ -30,6 +32,7 @@ export function ConfirmDialog({
   confirmLabel,
   onConfirm,
   cancelLabel = "취소",
+  confirmVariant = "destructive",
 }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -42,7 +45,7 @@ export function ConfirmDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {cancelLabel}
           </Button>
-          <Button variant="destructive" onClick={onConfirm}>
+          <Button variant={confirmVariant} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </DialogFooter>

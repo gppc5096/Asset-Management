@@ -7,6 +7,7 @@ import type { DistributionCategory, DistributionDoc, DistributionRecord } from "
 import { firestoreModule, firestoreState } from "@/test/firebaseMock";
 import { toastMock } from "@/test/toastMock";
 import { domText } from "@/test/dom";
+import { dismissNotice, findNotice } from "@/test/notice";
 import { MSG_BACKUP_FAILED, MSG_RESTORE_FAILED, MSG_RESTORE_LOOKUP_FAILED, MSG_SAVE_FAILED } from "@/lib/runSafely";
 
 /**
@@ -284,15 +285,70 @@ describe("DistributionAccountView — 저장 동작 고정", () => {
     expect(toastMock.success).toHaveBeenCalledWith("초기화되었습니다");
   });
 
+  it("종목명 통일: 미리보기 확인 후 표준 종목명으로 저장하고 다른 종목은 건드리지 않는다", async () => {
+    const STD = "KODEX 200타겟위클리커버드콜(월중)";
+    seed("general", [
+      rec("k1", "KODEX 200타겟위클리카버드콜", "2026-09-10", 100, 1000, 10, 10),
+      rec("k2", "kodex 200타겟위클리커버드콜(월중)", "2026-10-02", 100, 1000, 10, 10),
+      rec("k3", STD, "2026-08-10", 100, 1000, 10, 10),
+      rec("o1", "A", "2026-10-01", 5, 100, 1, 1),
+    ]);
+    renderView("general");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /종목명 통일/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/총 2건/)).toBeTruthy(); // 표준명이 아닌 2건만 대상
+    expect(firestoreModule.setDoc).not.toHaveBeenCalled(); // 확인 전에는 저장하지 않는다
+    await user.click(within(dialog).getByRole("button", { name: "통일" }));
+    const { path, data } = lastSave();
+    expect(path).toBe(docPath("general"));
+    expect(data.records.map((r) => r.ticker)).toEqual([STD, STD, STD, "A"]);
+    expect(data.records[0].quantity).toBe(100); // 다른 필드는 그대로
+    expect(toastMock.success).toHaveBeenCalledWith("종목명을 통일했습니다");
+  });
+
+  it("종목명 통일: 바꿀 종목이 없으면 저장 없이 안내만 한다", async () => {
+    seed("general");
+    renderView("general");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /종목명 통일/ }));
+    expect(toastMock.success).toHaveBeenCalledWith("통일할 종목명이 없습니다");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(firestoreModule.setDoc).not.toHaveBeenCalled();
+  });
+
   it("클라우드 백업: backups/<계좌>-backup-<시각> 문서로 현재 데이터를 저장", async () => {
     seed("general");
     renderView("general");
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: /클라우드 백업/ }));
-    const { path, data } = lastSave();
-    expect(path).toMatch(/^users\/u1\/backups\/general-backup-2026-10-03T/);
-    expect(data.records).toHaveLength(RECORDS.length);
-    expect(toastMock.success).toHaveBeenCalledWith("클라우드에 백업되었습니다", expect.anything());
+    // 1단계: 실행 전 확인창. 확인하기 전에는 저장되지 않는다.
+    const confirm = await screen.findByRole("dialog");
+    expect(within(confirm).getByText("클라우드 백업 확인")).toBeTruthy();
+    expect(firestoreModule.setDoc).not.toHaveBeenCalled();
+    await user.click(within(confirm).getByRole("button", { name: "백업" }));
+    const calls = firestoreModule.setDoc.mock.calls as unknown as [{ path: string }, unknown][];
+    const backupCall = calls.find(([ref]) => /^users\/u1\/backups\/general-backup-2026-10-03T/.test(ref.path));
+    expect((backupCall?.[1] as DistributionDoc).records).toHaveLength(RECORDS.length);
+    // 대시보드 "마지막 업데이트"에 반영되도록 백업 시각도 기록한다
+    const activity = calls.find(([ref]) => ref.path === "users/u1/meta/activity");
+    expect(typeof (activity?.[1] as { lastBackupAt: string }).lastBackupAt).toBe("string");
+    // 결과는 토스트가 아니라 화면 중앙 모달로 알린다.
+    await findNotice("클라우드에 백업되었습니다");
+    expect(toastMock.success).not.toHaveBeenCalled();
+    await dismissNotice(user);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("클라우드 백업: 확인창에서 취소하면 저장하지 않고 알림도 없다", async () => {
+    seed("general");
+    renderView("general");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /클라우드 백업/ }));
+    const confirm = await screen.findByRole("dialog");
+    await user.click(within(confirm).getByRole("button", { name: "취소" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(firestoreModule.setDoc).not.toHaveBeenCalled();
   });
 
   it("클라우드 복원: 가장 최근 백업을 확인 후 본 문서로 덮어쓴다", async () => {
@@ -315,8 +371,10 @@ describe("DistributionAccountView — 저장 동작 고정", () => {
     const { path, data } = lastSave();
     expect(path).toBe(docPath("general"));
     expect(data.records).toHaveLength(3);
-    expect(toastMock.success).toHaveBeenCalledWith("복원되었습니다", expect.anything());
-    expect(screen.queryByRole("dialog")).toBeNull(); // 성공하면 확인 다이얼로그가 닫힌다
+    await findNotice("복원되었습니다");
+    expect(toastMock.success).not.toHaveBeenCalled();
+    await dismissNotice(user);
+    expect(screen.queryByRole("dialog")).toBeNull(); // 성공하면 확인 다이얼로그도 닫혀 있다
   });
 
   it("클라우드 복원 저장 실패: 오류 알림, 확인 다이얼로그 유지 → 재시도하면 복원", async () => {
@@ -331,11 +389,13 @@ describe("DistributionAccountView — 저장 동작 고정", () => {
     const dialog = await screen.findByRole("dialog");
     firestoreModule.setDoc.mockRejectedValueOnce(new Error("network"));
     await user.click(within(dialog).getByRole("button", { name: "복원" }));
-    expect(toastMock.error).toHaveBeenLastCalledWith(MSG_RESTORE_FAILED);
-    expect(toastMock.success).not.toHaveBeenCalled();
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    await findNotice(MSG_RESTORE_FAILED);
+    expect(toastMock.error).not.toHaveBeenCalled();
+    await dismissNotice(user);
+    // 오류 알림을 닫으면 복원 확인 다이얼로그가 그대로 남아 재시도할 수 있다.
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "복원" }));
-    expect(toastMock.success).toHaveBeenCalledWith("복원되었습니다", expect.anything());
+    await findNotice("복원되었습니다");
+    await dismissNotice(user);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -345,12 +405,14 @@ describe("DistributionAccountView — 저장 동작 고정", () => {
     const user = userEvent.setup();
     firestoreModule.getDocs.mockResolvedValueOnce({ docs: [] });
     await user.click(screen.getByRole("button", { name: /클라우드 복원/ }));
-    expect(toastMock.error).toHaveBeenLastCalledWith("복원할 백업이 없습니다");
+    await findNotice("복원할 백업이 없습니다");
+    await dismissNotice(user);
     firestoreModule.getDocs.mockResolvedValueOnce({
       docs: [{ id: "general-backup-2026-10-01T00:00:00.000Z", data: () => ({ nope: true }) }],
     });
     await user.click(screen.getByRole("button", { name: /클라우드 복원/ }));
-    expect(toastMock.error).toHaveBeenLastCalledWith("백업 데이터 형식이 올바르지 않습니다");
+    await findNotice("백업 데이터 형식이 올바르지 않습니다");
+    await dismissNotice(user);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(firestoreModule.setDoc).not.toHaveBeenCalled();
   });
@@ -435,10 +497,13 @@ describe("DistributionAccountView — 안정성(저장 실패·읽기 오류)", 
     const user = userEvent.setup();
     firestoreModule.setDoc.mockRejectedValue(new Error("network"));
     await user.click(screen.getByRole("button", { name: /클라우드 백업/ }));
-    expect(toastMock.error).toHaveBeenLastCalledWith(MSG_BACKUP_FAILED);
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "백업" }));
+    await findNotice(MSG_BACKUP_FAILED);
+    await dismissNotice(user);
     firestoreModule.getDocs.mockRejectedValue(new Error("network"));
     await user.click(screen.getByRole("button", { name: /클라우드 복원/ }));
-    expect(toastMock.error).toHaveBeenLastCalledWith(MSG_RESTORE_LOOKUP_FAILED);
+    await findNotice(MSG_RESTORE_LOOKUP_FAILED);
+    expect(toastMock.error).not.toHaveBeenCalled();
     expect(toastMock.success).not.toHaveBeenCalled();
   });
 

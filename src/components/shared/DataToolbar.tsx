@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Download, Upload, CloudUpload, CloudDownload, RotateCcw } from "lucide-react";
+import { Plus, Download, Upload, CloudUpload, CloudDownload, RotateCcw, Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -11,6 +11,8 @@ type Props = {
   onRestore: () => void;
   onReset: () => void;
   onAdd: () => void;
+  /** 지정하면 '종목명 통일' 버튼을 보여 준다. */
+  onUnifyTickers?: () => void;
 };
 
 /** 자산관리·분배금 화면 공통 데이터 관리 도구 모음(내보내기/가져오기/백업/복원/초기화/추가). */
@@ -22,6 +24,7 @@ export function DataToolbar({
   onRestore,
   onReset,
   onAdd,
+  onUnifyTickers,
 }: Props) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -37,6 +40,11 @@ export function DataToolbar({
       <Button variant="outline" size="sm" onClick={onRestore} disabled={loading}>
         <CloudDownload className="mr-1 h-4 w-4" /> 클라우드 복원
       </Button>
+      {onUnifyTickers && (
+        <Button variant="outline" size="sm" onClick={onUnifyTickers} disabled={loading}>
+          <Tags className="mr-1 h-4 w-4" /> 종목명 통일
+        </Button>
+      )}
       <Button variant="outline" size="sm" onClick={onReset} disabled={loading}>
         <RotateCcw className="mr-1 h-4 w-4" /> 초기화
       </Button>

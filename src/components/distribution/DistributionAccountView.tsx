@@ -4,6 +4,9 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { NoticeDialog } from "@/components/shared/NoticeDialog";
+import { TickerUnifyDialog } from "@/components/shared/TickerUnifyDialog";
+import { applyTickerRenames, planTickerRenames, type TickerRename } from "@/lib/tickerMaster";
 import { DataToolbar } from "@/components/shared/DataToolbar";
 import { LoadErrorNotice } from "@/components/shared/LoadErrorNotice";
 import { DistributionCharts } from "@/components/distribution/DistributionCharts";
@@ -60,6 +63,7 @@ export function DistributionAccountView({ category, title, subtitle }: Props) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
+  const [pendingTickerRenames, setPendingTickerRenames] = useState<TickerRename[] | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [form, setForm] = useState<RecordFormState>(EMPTY_RECORD_FORM);
 
@@ -163,6 +167,25 @@ export function DistributionAccountView({ category, title, subtitle }: Props) {
     toast.success("가져오기 완료");
   }
 
+  function requestTickerUnify() {
+    const renames = planTickerRenames(data.records);
+    if (renames.length === 0) {
+      toast.success("통일할 종목명이 없습니다");
+      return;
+    }
+    setPendingTickerRenames(renames);
+  }
+
+  async function confirmTickerUnify() {
+    await save({
+      ...data,
+      records: applyTickerRenames(data.records),
+      updatedAt: new Date().toISOString(),
+    });
+    setPendingTickerRenames(null);
+    toast.success("종목명을 통일했습니다");
+  }
+
   async function handleReset() {
     await save({ records: [], updatedAt: new Date().toISOString() });
     setResetDialogOpen(false);
@@ -201,9 +224,10 @@ export function DistributionAccountView({ category, title, subtitle }: Props) {
           )
         }
         onImport={csvTransfer.pickImportFile}
-        onBackup={() => void cloudBackup.backup(data)}
+        onBackup={cloudBackup.requestBackup}
         onRestore={() => void cloudBackup.requestRestore()}
         onReset={() => setResetDialogOpen(true)}
+        onUnifyTickers={requestTickerUnify}
         onAdd={openAdd}
       />
 
@@ -280,6 +304,24 @@ export function DistributionAccountView({ category, title, subtitle }: Props) {
         confirmLabel="복원"
         onConfirm={() => void cloudBackup.confirmRestore()}
       />
+
+      <ConfirmDialog
+        open={cloudBackup.backupConfirmOpen}
+        onOpenChange={(open) => !open && cloudBackup.cancelBackup()}
+        title="클라우드 백업 확인"
+        description="현재 데이터를 클라우드에 백업합니다. 기존 백업은 그대로 보관됩니다. 백업을 실행할까요?"
+        confirmLabel="백업"
+        confirmVariant="default"
+        onConfirm={() => void cloudBackup.confirmBackup(data)}
+      />
+
+      <TickerUnifyDialog
+        renames={pendingTickerRenames}
+        onCancel={() => setPendingTickerRenames(null)}
+        onConfirm={() => void runSafely(confirmTickerUnify, MSG_SAVE_FAILED)}
+      />
+
+      <NoticeDialog notice={cloudBackup.notice} onClose={cloudBackup.dismissNotice} />
     </div>
   );
 }
