@@ -18,3 +18,5 @@ export const firebaseApp =
 export const auth = getAuth(firebaseApp);
 export const db = getFirestore(firebaseApp);
 export const googleProvider = new GoogleAuthProvider();
+// 브라우저에 Google 세션이 남아 있어도 매번 계정 선택 창을 띄운다
+googleProvider.setCustomParameters({ prompt: "select_account" });
