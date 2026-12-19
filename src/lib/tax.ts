@@ -1,4 +1,5 @@
 import { toCsv, parseCsv, csvRowsToRecords } from "@/lib/csv";
+import { sortByDateDesc } from "@/lib/date";
 import { monthKey } from "@/lib/aggregate";
 import type { DistributionCategory, DistributionRecord } from "@/lib/types";
 
@@ -119,9 +120,9 @@ const DISTRIBUTION_CSV_HEADERS = [
   "보유여부",
 ] as const;
 
-/** 원본 앱의 계좌별 '내보내기' CSV와 동일한 컬럼 구조. 계산된 필드(분배금총액 등)는 저장하지 않고 매번 재계산. */
+/** 원본 앱의 계좌별 '내보내기' CSV와 동일한 컬럼 구조. 계산된 필드(분배금총액 등)는 저장하지 않고 매번 재계산. 화면과 같이 거래일 최신순으로 내보낸다. */
 export function distributionRecordsToCsv(records: DistributionRecord[]): string {
-  const rows = records.map((r) => [
+  const rows = sortByDateDesc(records).map((r) => [
     r.date,
     r.ticker,
     r.quantity,
