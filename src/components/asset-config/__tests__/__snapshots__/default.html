@@ -1374,11 +1374,11 @@
             class="font-heading font-medium group-data-[size=sm]/card:text-sm text-sm"
             data-slot="card-title"
           >
-            종목별 보유 비중 (현재 평가금액 기준)
+            종목별 보유 비중 (현재 평가금액 기준, 원화 환산)
           </div>
         </div>
         <div
-          class="px-(--card-spacing) h-64"
+          class="px-(--card-spacing)"
           data-slot="card-content"
         >
           <div
@@ -1386,7 +1386,7 @@
           >
             <div
               data-chart="BarChart"
-              data-chart-data="[{\"ticker\":\"삼성\",\"country\":\"KOR\",\"accountType\":\"일반계좌\",\"netQuantity\":5,\"latestUnitPrice\":80000,\"value\":400000},{\"ticker\":\"VOO\",\"country\":\"USA\",\"accountType\":\"ISA\",\"netQuantity\":5,\"latestUnitPrice\":450,\"value\":2250}]"
+              data-chart-data="[{\"ticker\":\"VOO\",\"value\":3150000},{\"ticker\":\"삼성\",\"value\":400000}]"
               data-layout="vertical"
             >
               <div

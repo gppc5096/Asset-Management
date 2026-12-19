@@ -7,6 +7,7 @@ import {
   currencyPieData,
   filterHoldings,
   listBrokers,
+  positionValueByTicker,
   tickerOptionsFor,
   tickerShareByCountry,
 } from "@/lib/assetStats";
@@ -88,5 +89,46 @@ describe("차트 데이터", () => {
       krw: { 삼성: 10, 카카오: 4 },
       usd: { VOO: 3, QQQ: 1 },
     });
+  });
+});
+
+describe("positionValueByTicker", () => {
+  it("같은 종목을 여러 계좌에 보유하면 한 항목으로 합산하고 평가금액 큰 순으로 정렬", () => {
+    const positions = netPositions([
+      makeHolding({ id: "a", ticker: "QQQM", country: "USA", accountNumber: "111", accountType: "ISA", date: "2026-08-01", quantity: 10, unitPrice: 200 }),
+      makeHolding({ id: "b", ticker: "QQQM", country: "USA", accountNumber: "222", accountType: "일반계좌", date: "2026-08-02", quantity: 5, unitPrice: 210 }),
+      makeHolding({ id: "c", ticker: "SMH", country: "USA", accountNumber: "111", accountType: "ISA", date: "2026-08-03", quantity: 1, unitPrice: 300 }),
+      makeHolding({ id: "d", ticker: "삼성", country: "KOR", accountNumber: "333", accountType: "일반계좌", date: "2026-08-04", quantity: 100, unitPrice: 70000 }),
+    ]);
+    expect(positions.filter((p) => p.ticker === "QQQM")).toHaveLength(2); // 계좌별로는 둘로 나뉜다
+    // 환율 1,000: 해외 종목은 달러 평가금액 × 환율로 원화 환산해 합산
+    expect(positionValueByTicker(positions, 1000)).toEqual([
+      { ticker: "삼성", value: 7_000_000 },
+      { ticker: "QQQM", value: (10 * 200 + 5 * 210) * 1000 }, // 3,050,000
+      { ticker: "SMH", value: 300 * 1000 },
+    ]);
+  });
+
+  it("해외 종목이 원화 종목과 같은 기준으로 비교된다(환산 전에는 1,000배 이상 작게 보이던 문제)", () => {
+    const positions = netPositions([
+      makeHolding({ id: "k", ticker: "삼성", country: "KOR", accountNumber: "1", date: "2026-08-01", quantity: 10, unitPrice: 70000 }), // 700,000원
+      makeHolding({ id: "u", ticker: "VOO", country: "USA", accountNumber: "2", date: "2026-08-01", quantity: 2, unitPrice: 400 }), // $800
+    ]);
+    const [first, second] = positionValueByTicker(positions, 1400);
+    expect(first).toEqual({ ticker: "VOO", value: 1_120_000 }); // $800 × 1,400 > 700,000원
+    expect(second).toEqual({ ticker: "삼성", value: 700_000 });
+  });
+
+  it("환율이 없거나 올바르지 않으면 해외 종목은 0원으로 처리(요약 카드와 동일)", () => {
+    const positions = netPositions([
+      makeHolding({ id: "u", ticker: "VOO", country: "USA", accountNumber: "2", date: "2026-08-01", quantity: 2, unitPrice: 400 }),
+    ]);
+    for (const rate of [0, -1, NaN]) {
+      expect(positionValueByTicker(positions, rate)).toEqual([{ ticker: "VOO", value: 0 }]);
+    }
+  });
+
+  it("보유 종목이 없으면 빈 배열", () => {
+    expect(positionValueByTicker([], 1400)).toEqual([]);
   });
 });

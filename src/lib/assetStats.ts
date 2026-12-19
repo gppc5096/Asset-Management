@@ -68,6 +68,27 @@ export function filterHoldings(
     .sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
+/**
+ * 종목별 보유 비중 차트용: 같은 종목을 여러 계좌에 보유해도 한 항목으로 합산한다.
+ * (netPositions는 종목+계좌 단위라 그대로 그리면 같은 라벨의 막대가 여러 개 생긴다.)
+ * 해외(USA) 종목은 달러 평가금액이므로 usdKrwRate를 곱해 원화로 환산해, 원화 종목과 같은 축에서 비교되게 한다
+ * (요약 카드의 총자산 계산과 같은 기준). 평가금액이 큰 순으로 정렬한다.
+ */
+export function positionValueByTicker(
+  positions: NetPosition[],
+  usdKrwRate: number
+): { ticker: string; value: number }[] {
+  const rate = Number.isFinite(usdKrwRate) && usdKrwRate > 0 ? usdKrwRate : 0;
+  const totals = new Map<string, number>();
+  for (const p of positions) {
+    const krwValue = p.country === "USA" ? p.value * rate : p.value;
+    totals.set(p.ticker, (totals.get(p.ticker) ?? 0) + krwValue);
+  }
+  return [...totals.entries()]
+    .map(([ticker, value]) => ({ ticker, value }))
+    .sort((a, b) => b.value - a.value);
+}
+
 /** 통화별 자산 구성(KRW/USD 환산) 파이차트 데이터. */
 export function currencyPieData(summary: { krwAssets: number; usdAssetsKrw: number }) {
   return [
